@@ -17,6 +17,7 @@ import { runLoader, setupTestHelpers, generateTestAppId } from "~/@browser-suppo
 // Every src attribute set on an <img> that isn't in the document yet
 const detachedSrcs: string[] = [];
 const originalSetAttribute = Element.prototype.setAttribute;
+let pageImg: HTMLImageElement;
 
 beforeAll(async () => {
     setupTestHelpers();
@@ -28,6 +29,7 @@ beforeAll(async () => {
         JSON.stringify({ type: "image", src: "https://example.com/saved.png" }),
     );
 
+    pageImg = document.querySelector('[data-scms-image="saved-attr-image"]') as HTMLImageElement;
     Element.prototype.setAttribute = function (name: string, value: string) {
         if (this instanceof HTMLImageElement && !this.isConnected && name === "src") {
             detachedSrcs.push(value);
@@ -44,6 +46,8 @@ afterAll(() => {
 
 test("the replacement <img> is never given the page's image", () => {
     const img = document.querySelector('[data-scms-image="saved-attr-image"]') as HTMLImageElement;
+    // A new element, or setting src on the page's own would pass unseen
+    expect(img).not.toBe(pageImg);
     expect(img.getAttribute("src")).toBe("https://example.com/saved.png");
     expect(detachedSrcs).not.toContain("https://example.com/original.png");
 });
