@@ -35,12 +35,13 @@ function readTextWithBreaks(element: HTMLElement): string {
     // Handle these before standalone <br> tags.
     clone.querySelectorAll("div").forEach((div) => {
         const isEmptyDiv = div.childNodes.length === 1 && div.firstChild instanceof HTMLBRElement;
-        // A <br> immediately before a content-bearing <div> is redundant —
-        // Chrome inserts it to end the inline flow, but the block boundary
-        // already creates the line break. However, before an empty
-        // <div><br></div> (blank line), the <br> IS a real line break.
+        // A <br> immediately before a <div> doesn't render a line: like a
+        // trailing <br>, it only ends the inline flow, and the block boundary
+        // already creates the line break. This holds before an empty
+        // <div><br></div> too (e.g. Enter at the end of setTextWithBreaks
+        // output that ends in a placeholder <br>).
         const prev = div.previousSibling;
-        if (prev instanceof HTMLBRElement && !isEmptyDiv) {
+        if (prev instanceof HTMLBRElement) {
             prev.remove();
         }
         const newline = document.createTextNode("\n");

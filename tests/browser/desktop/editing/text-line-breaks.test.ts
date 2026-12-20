@@ -284,6 +284,19 @@ test("two trailing empty lines from <br>s are preserved", async () => {
     expect(value).toBe("Content\n\n");
 });
 
+test("<br> before an empty <div><br></div> is a placeholder, not a line", async () => {
+    const el = getTextElement();
+    el.click();
+    await waitForCondition(() => el.classList.contains("streamlined-editing"));
+
+    // Chrome's markup for Enter at the end of a stored "Content\n"
+    // (Content<br><br>); it renders three lines
+    simulateTyping(el, "Content<br><br><div><br></div>");
+
+    const value = getStoredValue("line-break-test");
+    expect(value).toBe("Content\n\n");
+});
+
 test("stray <br> left after deleting all text serializes as empty string", async () => {
     const el = getTextElement();
     el.click();
