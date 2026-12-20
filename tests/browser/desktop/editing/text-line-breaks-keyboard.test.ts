@@ -903,6 +903,28 @@ test("trailing Enter on restored <br> content produces 2 newlines", async () => 
     expect(value).toBe("Hello\n");
 });
 
+test("Enter at the end of restored content ending in a newline adds one line", async () => {
+    // Restore "Hello\n" → DOM: Hello<br><br> (trailing placeholder <br>)
+    const el = await restoreAndEdit("Hello\n");
+
+    // Move cursor to very end
+    const sel = window.getSelection()!;
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    range.collapse(false);
+    sel.removeAllRanges();
+    sel.addRange(range);
+
+    await userEvent.keyboard("{Enter}");
+    await new Promise((r) => setTimeout(r, 100));
+
+    dumpDOM(el, "trailing-restored-newline: after Enter");
+    const value = getStoredValue("kb-test");
+    console.log(`[trailing-restored-newline] serialized: ${JSON.stringify(value)}`);
+
+    expect(value).toBe("Hello\n\n");
+});
+
 test("trailing Enter on restored multi-line <br> content is not lost", async () => {
     // Restore "Line one\nLine two" → DOM: Line one<br>Line two
     // Then press Enter at end → should get "Line one\nLine two\n"

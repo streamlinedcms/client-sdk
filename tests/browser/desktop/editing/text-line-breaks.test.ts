@@ -15,6 +15,7 @@ import {
     getController,
 } from "~/@browser-support/sdk-helpers.js";
 import { setContent } from "~/@browser-support/test-helpers.js";
+import { setTextWithBreaks } from "~/src/apply-content.js";
 import type { Toolbar } from "~/src/components/toolbar.js";
 
 let appId: string;
@@ -257,6 +258,67 @@ test("trailing empty line is preserved", async () => {
 
     const value = getStoredValue("line-break-test");
     expect(value).toBe("Content\n");
+});
+
+test("trailing empty line from <br><br> (Chrome 160+) is preserved", async () => {
+    const el = getTextElement();
+    el.click();
+    await waitForCondition(() => el.classList.contains("streamlined-editing"));
+
+    // Chrome 160+ inserts <br><br> for Enter at the end; the last <br> is
+    // only a placeholder that makes the empty line visible
+    simulateTyping(el, "Content<br><br>");
+
+    const value = getStoredValue("line-break-test");
+    expect(value).toBe("Content\n");
+});
+
+test("two trailing empty lines from <br>s are preserved", async () => {
+    const el = getTextElement();
+    el.click();
+    await waitForCondition(() => el.classList.contains("streamlined-editing"));
+
+    simulateTyping(el, "Content<br><br><br>");
+
+    const value = getStoredValue("line-break-test");
+    expect(value).toBe("Content\n\n");
+});
+
+test("<br> before an empty <div><br></div> is a placeholder, not a line", async () => {
+    const el = getTextElement();
+    el.click();
+    await waitForCondition(() => el.classList.contains("streamlined-editing"));
+
+    // Chrome's markup for Enter at the end of a stored "Content\n"
+    // (Content<br><br>); it renders three lines
+    simulateTyping(el, "Content<br><br><div><br></div>");
+
+    const value = getStoredValue("line-break-test");
+    expect(value).toBe("Content\n\n");
+});
+
+test("stray <br> left after deleting all text serializes as empty string", async () => {
+    const el = getTextElement();
+    el.click();
+    await waitForCondition(() => el.classList.contains("streamlined-editing"));
+
+    simulateTyping(el, "<br>");
+
+    const value = getStoredValue("line-break-test");
+    expect(value).toBe("");
+});
+
+test("stored trailing \\n renders with a placeholder <br> and round-trips", async () => {
+    const el = getTextElement();
+    el.click();
+    await waitForCondition(() => el.classList.contains("streamlined-editing"));
+
+    setTextWithBreaks(el, "Content\n\n");
+    expect(el.innerHTML).toBe("Content<br><br><br>");
+
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    const value = getStoredValue("line-break-test");
+    expect(value).toBe("Content\n\n");
 });
 
 test("leading empty line is preserved", async () => {

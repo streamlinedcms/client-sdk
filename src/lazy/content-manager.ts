@@ -21,18 +21,27 @@ function readTextWithBreaks(element: HTMLElement): string {
     const clone = document.createElement("div");
     clone.innerHTML = element.innerHTML;
 
+    // A <br> at the very end doesn't render a line; it's a placeholder that
+    // makes the empty line before it visible (Chrome inserts text<br><br> for
+    // Enter at the end, and setTextWithBreaks writes the same). It also covers
+    // the stray <br> Chrome leaves when all text is deleted.
+    let last = clone.lastChild;
+    while (last instanceof Text && last.data === "") last = last.previousSibling;
+    if (last instanceof HTMLBRElement) last.remove();
+
     // Chrome's contenteditable wraps each Enter in a <div>.
     // A <div><br></div> is an empty line (the <br> is just a height placeholder).
     // A <div>text</div> is a line of content.
     // Handle these before standalone <br> tags.
     clone.querySelectorAll("div").forEach((div) => {
         const isEmptyDiv = div.childNodes.length === 1 && div.firstChild instanceof HTMLBRElement;
-        // A <br> immediately before a content-bearing <div> is redundant —
-        // Chrome inserts it to end the inline flow, but the block boundary
-        // already creates the line break. However, before an empty
-        // <div><br></div> (blank line), the <br> IS a real line break.
+        // A <br> immediately before a <div> doesn't render a line: like a
+        // trailing <br>, it only ends the inline flow, and the block boundary
+        // already creates the line break. This holds before an empty
+        // <div><br></div> too (e.g. Enter at the end of setTextWithBreaks
+        // output that ends in a placeholder <br>).
         const prev = div.previousSibling;
-        if (prev instanceof HTMLBRElement && !isEmptyDiv) {
+        if (prev instanceof HTMLBRElement) {
             prev.remove();
         }
         const newline = document.createTextNode("\n");

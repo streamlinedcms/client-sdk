@@ -26,6 +26,10 @@ export interface ApplyContentOptions {
 /**
  * Set text content with \n converted to <br> elements.
  * Uses DOM APIs (createTextNode + createElement) to avoid XSS from innerHTML.
+ *
+ * A <br> at the very end of an element doesn't render a line, so text ending
+ * in \n gets one more <br> as a placeholder that makes the trailing empty line
+ * visible. This matches what Chrome inserts when Enter is pressed at the end.
  */
 export function setTextWithBreaks(element: HTMLElement, text: string): void {
     element.textContent = "";
@@ -34,6 +38,7 @@ export function setTextWithBreaks(element: HTMLElement, text: string): void {
         if (i > 0) element.appendChild(document.createElement("br"));
         if (parts[i]) element.appendChild(document.createTextNode(parts[i]));
     }
+    if (text.endsWith("\n")) element.appendChild(document.createElement("br"));
 }
 
 /**
@@ -105,6 +110,9 @@ function setImageSrc(img: HTMLImageElement, src: string, replace: boolean): HTML
     const newImg = document.createElement("img");
     for (let i = 0; i < img.attributes.length; i++) {
         const attr = img.attributes[i];
+        // Not src: the new <img> would start on the page's image, which the
+        // browser keeps showing until the saved one loads
+        if (attr.name === "src") continue;
         newImg.setAttribute(attr.name, attr.value);
     }
     newImg.src = src;
