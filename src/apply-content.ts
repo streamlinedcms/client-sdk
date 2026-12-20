@@ -110,6 +110,9 @@ function setImageSrc(img: HTMLImageElement, src: string, replace: boolean): HTML
     const newImg = document.createElement("img");
     for (let i = 0; i < img.attributes.length; i++) {
         const attr = img.attributes[i];
+        // Not src: the new <img> would start on the page's image, which the
+        // browser keeps showing until the saved one loads
+        if (attr.name === "src") continue;
         newImg.setAttribute(attr.name, attr.value);
     }
     newImg.src = src;
