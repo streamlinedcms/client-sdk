@@ -21,6 +21,14 @@ function readTextWithBreaks(element: HTMLElement): string {
     const clone = document.createElement("div");
     clone.innerHTML = element.innerHTML;
 
+    // A <br> at the very end doesn't render a line; it's a placeholder that
+    // makes the empty line before it visible (Chrome inserts text<br><br> for
+    // Enter at the end, and setTextWithBreaks writes the same). It also covers
+    // the stray <br> Chrome leaves when all text is deleted.
+    let last = clone.lastChild;
+    while (last instanceof Text && last.data === "") last = last.previousSibling;
+    if (last instanceof HTMLBRElement) last.remove();
+
     // Chrome's contenteditable wraps each Enter in a <div>.
     // A <div><br></div> is an empty line (the <br> is just a height placeholder).
     // A <div>text</div> is a line of content.
