@@ -297,6 +297,41 @@ test("<br> before an empty <div><br></div> is a placeholder, not a line", async 
     expect(value).toBe("Content\n\n");
 });
 
+test.each([
+    ["Hi <b>Bold<br><br></b>", "Hi Bold\n"],
+    ["Hi <b>Bold</b><div><b><br></b></div>", "Hi Bold\n"],
+    ['Heading<div><span style="font-weight: normal"><br></span></div>', "Heading\n"],
+    ["<b>A<br><br></b><div>B</div>", "A\n\nB"],
+    ["A<div><i>B<br></i></div><div>C</div>", "A\nB\nC"],
+    ["<b>A<br></b><i>B</i>", "A\nB"],
+])("recognizes placeholders across inline formatting in %s", async (html, expected) => {
+    const el = getTextElement();
+    el.click();
+    await waitForCondition(() => el.classList.contains("streamlined-editing"));
+
+    simulateTyping(el, html);
+    expect(getStoredValue("line-break-test")).toBe(expected);
+    expect(el.innerHTML).toBe(html);
+});
+
+test.each([
+    ["normal", "A\n", "A\n"],
+    ["pre-wrap", "A\n\n\n", "A\n\n"],
+    ["pre-line", "<b>A\n</b>B\n\n", "A\nB\n"],
+])("preserves real newlines with white-space: %s", async (whiteSpace, html, expected) => {
+    const el = getTextElement();
+    const original = el.style.whiteSpace;
+    el.style.whiteSpace = whiteSpace;
+    try {
+        el.click();
+        await waitForCondition(() => el.classList.contains("streamlined-editing"));
+        simulateTyping(el, html);
+        expect(getStoredValue("line-break-test")).toBe(expected);
+    } finally {
+        el.style.whiteSpace = original;
+    }
+});
+
 test("stray <br> left after deleting all text serializes as empty string", async () => {
     const el = getTextElement();
     el.click();

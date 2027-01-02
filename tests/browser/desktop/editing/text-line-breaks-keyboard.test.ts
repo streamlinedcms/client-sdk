@@ -259,6 +259,24 @@ test("pressing Enter at the end creates a trailing empty line", async () => {
     expect(value).toMatch(/^Content\n/);
 });
 
+test.each(["pre-wrap", "pre-line"])(
+    "one trailing Enter saves one newline with white-space: %s",
+    async (whiteSpace) => {
+        const el = getElement();
+        const original = el.style.whiteSpace;
+        el.style.whiteSpace = whiteSpace;
+        try {
+            await userEvent.click(el);
+            await waitForCondition(() => el.classList.contains("streamlined-editing"));
+            selectAll(el);
+            await userEvent.keyboard("Content{Enter}");
+            expect(getStoredValue("kb-test")).toBe("Content\n");
+        } finally {
+            el.style.whiteSpace = original;
+        }
+    },
+);
+
 // ---------------------------------------------------------------------------
 // Many rapid Enters (empty lines)
 // ---------------------------------------------------------------------------
