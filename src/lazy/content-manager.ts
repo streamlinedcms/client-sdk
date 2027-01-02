@@ -18,49 +18,45 @@ import type {
 import { applyContentToElement, parseContentAttributes } from "../apply-content.js";
 
 function readTextWithBreaks(element: HTMLElement): string {
-    const clone = document.createElement("div");
-    clone.innerHTML = element.innerHTML;
+    const preservesNewlines = ["pre", "pre-wrap", "pre-line", "break-spaces"].includes(
+        getComputedStyle(element).whiteSpace,
+    );
+    let text = "";
+    let trailingBreak = false;
 
-    // A <br> at the very end doesn't render a line; it's a placeholder that
-    // makes the empty line before it visible (Chrome inserts text<br><br> for
-    // Enter at the end, and setTextWithBreaks writes the same). It also covers
-    // the stray <br> Chrome leaves when all text is deleted.
-    let last = clone.lastChild;
-    while (last instanceof Text && last.data === "") last = last.previousSibling;
-    if (last instanceof HTMLBRElement) last.remove();
-
-    // Chrome's contenteditable wraps each Enter in a <div>.
-    // A <div><br></div> is an empty line (the <br> is just a height placeholder).
-    // A <div>text</div> is a line of content.
-    // Handle these before standalone <br> tags.
-    clone.querySelectorAll("div").forEach((div) => {
-        const isEmptyDiv = div.childNodes.length === 1 && div.firstChild instanceof HTMLBRElement;
-        // A <br> immediately before a <div> doesn't render a line: like a
-        // trailing <br>, it only ends the inline flow, and the block boundary
-        // already creates the line break. This holds before an empty
-        // <div><br></div> too (e.g. Enter at the end of setTextWithBreaks
-        // output that ends in a placeholder <br>).
-        const prev = div.previousSibling;
-        if (prev instanceof HTMLBRElement) {
-            prev.remove();
+    // A final break gives an empty line height. Only drop it when the inline
+    // run ends: a closing <b> or <span> may still be followed by more text.
+    function finishLine(): void {
+        if (trailingBreak) {
+            text = text.slice(0, -1);
+            trailingBreak = false;
         }
-        const newline = document.createTextNode("\n");
-        div.before(newline);
-        // Remove placeholder <br> inside otherwise-empty divs
-        if (isEmptyDiv) {
-            div.firstChild!.remove();
+    }
+
+    function read(node: Node): void {
+        if (node instanceof Text) {
+            if (!node.data) return;
+            text += node.data;
+            trailingBreak = preservesNewlines && node.data.endsWith("\n");
+        } else if (node instanceof HTMLBRElement) {
+            text += "\n";
+            trailingBreak = true;
+        } else if (node instanceof HTMLDivElement) {
+            // Chrome wraps each line after Enter in a div, even an empty one.
+            finishLine();
+            text += "\n";
+            node.childNodes.forEach(read);
+            finishLine();
+        } else {
+            node.childNodes.forEach(read);
         }
-        // Unwrap: move children out, remove the div shell
-        while (div.firstChild) div.before(div.firstChild);
-        div.remove();
-    });
+    }
 
-    // Handle standalone <br> tags (e.g. from our own setTextWithBreaks or Shift+Enter)
-    clone.querySelectorAll("br").forEach((br) => br.replaceWith("\n"));
+    element.childNodes.forEach(read);
+    finishLine();
 
-    // Normalize &nbsp; (U+00A0) to regular spaces — Chrome's contenteditable
-    // inserts &nbsp; for leading/trailing spaces when splitting lines
-    return (clone.textContent || "").replace(/\u00a0/g, " ");
+    // Chrome inserts non-breaking spaces when splitting lines.
+    return text.replace(/\u00a0/g, " ");
 }
 
 /**
